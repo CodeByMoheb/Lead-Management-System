@@ -1,0 +1,117 @@
+{
+  "entities": {
+    "Lead": {
+      "title": "Lead",
+      "description": "Represents a sales lead tracked by marketers.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The full name of the lead contact."
+        },
+        "phone": {
+          "type": "string",
+          "description": "The phone number of the lead contact."
+        },
+        "businessType": {
+          "type": "string",
+          "description": "The business category or industry type."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Hot", "Warm", "Cold", "Not Reached", "Fake", "Sold"],
+          "description": "The current status of the sales lead."
+        },
+        "sellAmount": {
+          "type": "number",
+          "description": "The custom amount the product or service sold for."
+        },
+        "devicePrice": {
+          "type": "number",
+          "description": "The vendor price of the sold device."
+        },
+        "targetAmount": {
+          "type": "number",
+          "description": "The set target amount for the sale."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the lead was created."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "The Firebase User ID of the marketer who created the lead."
+        },
+        "createdByEmail": {
+          "type": "string",
+          "description": "The email of the marketer who created the lead."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the lead was last updated."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "The Firebase User ID of the marketer who last updated the lead."
+        },
+        "updatedByEmail": {
+          "type": "string",
+          "description": "The email of the marketer who last updated the lead."
+        }
+      },
+      "required": ["name", "phone", "businessType", "status", "createdAt", "createdByUid", "createdByEmail", "updatedAt", "updatedByUid", "updatedByEmail"]
+    },
+    "Remark": {
+      "title": "Remark",
+      "description": "An interaction or timeline update recorded for a lead.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The written content of the interaction remark."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the remark was logged."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "The Firebase User ID of the marketer who logged the remark."
+        },
+        "createdByEmail": {
+          "type": "string",
+          "description": "The email of the marketer who logged the remark."
+        }
+      },
+      "required": ["text", "createdAt", "createdByUid", "createdByEmail"]
+    },
+    "Settings": {
+      "title": "Settings",
+      "description": "Custom configuration preferences for a marketer.",
+      "type": "object",
+      "properties": {
+        "monthlyTarget": {
+          "type": "number",
+          "description": "User-assigned global monthly sales target."
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/leads/{leadId}": {
+      "schema": "Lead",
+      "description": "Collection of all sales leads."
+    },
+    "/leads/{leadId}/remarks/{remarkId}": {
+      "schema": "Remark",
+      "description": "Timeline log of remarks and interactions for a specific lead."
+    },
+    "/settings/{userId}": {
+      "schema": "Settings",
+      "description": "User-specific settings and targets."
+    }
+  }
+}

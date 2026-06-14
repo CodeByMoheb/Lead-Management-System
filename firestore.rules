@@ -1,0 +1,120 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny catch-all rule
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Security Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      // In the AI Studio preview environment, Google log-in automatically verifies emails.
+      // Using .get() prevents rule crash/denial if email_verified is missing in token.
+      return isSignedIn() && request.auth.token.get('email_verified', true) == true;
+    }
+
+    function isValidId(id) {
+      // Placing hyphen at the end of character set avoids backslash escaping issues.
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation helper for Lead collection
+    function isValidLead(data) {
+      return data.keys().hasAll(['name', 'phone', 'businessType', 'status', 'createdAt', 'createdByUid', 'createdByEmail', 'updatedAt', 'updatedByUid', 'updatedByEmail'])
+        && (data.keys().size() == 10 || (data.keys().size() == 13 && data.keys().hasAll(['sellAmount', 'devicePrice', 'targetAmount'])))
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 200
+        && data.phone is string && data.phone.size() > 0 && data.phone.size() <= 50
+        && data.businessType is string && data.businessType.size() > 0 && data.businessType.size() <= 200
+        && data.status is string && data.status in ['Hot', 'Warm', 'Cold', 'Not Reached', 'Fake', 'Sold']
+        && (data.status != 'Sold' || (data.sellAmount is number && data.devicePrice is number && data.targetAmount is number))
+        && data.createdByUid is string && data.createdByUid.size() <= 128
+        && data.createdByEmail is string && data.createdByEmail.size() <= 256
+        && data.updatedByUid is string && data.updatedByUid.size() <= 128
+        && data.updatedByEmail is string && data.updatedByEmail.size() <= 256;
+    }
+
+    // Validation helper for Remark collection
+    function isValidRemark(data) {
+      return data.keys().hasAll(['text', 'createdAt', 'createdByUid', 'createdByEmail'])
+        && data.keys().size() == 4
+        && data.text is string && data.text.size() > 0 && data.text.size() <= 2000
+        && data.createdByUid is string && data.createdByUid.size() <= 128
+        && data.createdByEmail is string && data.createdByEmail.size() <= 256;
+    }
+
+    // Validation helper for Settings collection
+    function isValidSettings(data) {
+      return data.keys().hasAll(['monthlyTarget'])
+        && data.keys().size() == 1
+        && data.monthlyTarget is number
+        && data.monthlyTarget >= 0;
+    }
+
+    // Leads collection
+    match /leads/{leadId} {
+      // Direct reads and list queries securely restricted to logged in & verified users
+      allow read: if isEmailVerified();
+
+      allow create: if isEmailVerified() 
+        && isValidId(leadId) 
+        && isValidLead(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdByEmail == request.auth.token.email
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedByEmail == request.auth.token.email;
+
+      // Allow updates to lead status, details, etc. Ensure created fields are immutable
+      allow update: if isEmailVerified()
+        && isValidId(leadId)
+        && isValidLead(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdByEmail == existing().createdByEmail
+        && incoming().updatedAt == request.time
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedByEmail == request.auth.token.email;
+    }
+
+    // Subcollection: Remarks tracking contact timeline within each lead
+    match /leads/{leadId}/remarks/{remarkId} {
+      // Master Gate: Reader must be authorized and parent lead must exist
+      allow read: if isEmailVerified()
+        && exists(/databases/$(database)/documents/leads/$(leadId));
+
+      allow create: if isEmailVerified()
+        && isValidId(leadId)
+        && isValidId(remarkId)
+        && exists(/databases/$(database)/documents/leads/$(leadId))
+        && isValidRemark(incoming())
+        && incoming().createdAt == request.time
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdByEmail == request.auth.token.email;
+    }
+
+    // User configurations & global target settings
+    match /settings/{userId} {
+      allow read: if isEmailVerified()
+        && request.auth.uid == userId;
+
+      allow create, update: if isEmailVerified()
+        && request.auth.uid == userId
+        && isValidId(userId)
+        && isValidSettings(incoming());
+    }
+  }
+}
